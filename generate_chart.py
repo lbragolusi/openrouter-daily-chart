@@ -31,7 +31,7 @@ import requests
 
 API_URL = "https://openrouter.ai/api/v1/datasets/rankings-daily"
 RAMP_INDEX_URL = "https://ramp.com/data/ai-index"
-RAMP_CHART_DATA_URL = f"{RAMP_INDEX_URL}/chart-data"
+RAMP_TOKEN_DATA_URL = f"{RAMP_INDEX_URL}/token-data"
 DATASET_START = date(2025, 1, 1)
 TRILLION = 1_000_000_000_000
 REPORT_DAYS = 90
@@ -275,12 +275,23 @@ def fetch_ramp_tokenomics(
         if version_match is None:
             raise ReportError("Ramp AI Index did not expose a chart data version.")
         version = version_match.group(1)
+        latest_week_match = re.search(
+            r"In the week ending ([A-Z][a-z]+ \d{1,2}, \d{4}),", page
+        )
+        if latest_week_match is None:
+            raise ReportError("Ramp AI Index did not expose its latest complete week.")
+        try:
+            page_latest_week = datetime.strptime(
+                latest_week_match.group(1), "%B %d, %Y"
+            ).date()
+        except ValueError as exc:
+            raise ReportError("Ramp AI Index exposed an invalid latest week.") from exc
 
         payloads: dict[str, Any] = {}
         for dataset in ("tokenVolumes", "tokenPrices"):
             response = request_ramp_response(
                 session,
-                f"{RAMP_CHART_DATA_URL}/{dataset}",
+                f"{RAMP_TOKEN_DATA_URL}/{dataset}",
                 {"version": version},
             )
             try:
@@ -301,6 +312,11 @@ def fetch_ramp_tokenomics(
     }
     for number, row in enumerate(payloads["tokenVolumes"], start=1):
         if not isinstance(row, dict):
+            continue
+        # Ramp publishes both pre-aggregated maker rows and individual model
+        # rows. Its visible tokenomics charts use the maker aggregation; mixing
+        # both dimensions double-counts the same underlying activity.
+        if row.get("dimension_type") != "maker":
             continue
         metric_key = str(row.get("metric_key", ""))
         if metric_key not in weekly_metrics:
@@ -363,6 +379,21 @@ def fetch_ramp_tokenomics(
         raise ReportError("Ramp returned too little weekly token volume history.")
     if len(price_history) < 30:
         raise ReportError("Ramp returned too little token price history.")
+    latest_complete_price_dates = [
+        day
+        for day, values in price_history.items()
+        if all(series in values for series in supported_series)
+    ]
+    if max(weekly_spend) != page_latest_week or max(weekly_volume) != page_latest_week:
+        raise ReportError(
+            "Ramp token data does not match the latest complete week shown on "
+            f"its website ({page_latest_week})."
+        )
+    if not latest_complete_price_dates or max(latest_complete_price_dates) < page_latest_week:
+        raise ReportError(
+            "Ramp token-price data is older than the latest complete week shown "
+            f"on its website ({page_latest_week})."
+        )
     return weekly_spend, weekly_volume, price_history
 
 

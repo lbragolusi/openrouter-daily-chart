@@ -51,12 +51,32 @@ GPU_TOKEN_PRICE_COMPARISON_CHART_PATH = (
     OUTPUT_DIRECTORY / "gpu_rental_token_price_comparison.png"
 )
 GPU_RENTAL_WEIGHTS = {"a100": 2 / 17, "h100": 5 / 17, "b200": 10 / 17}
+GPU_MAX_AGE_DAYS = 2
+RAMP_MAX_AGE_DAYS = 28
 INDEX_PATH = OUTPUT_DIRECTORY / "index.html"
 METADATA_PATH = OUTPUT_DIRECTORY / "report.json"
 
 
 class ReportError(RuntimeError):
     """A safe, user-facing report generation failure."""
+
+
+def validate_source_freshness(
+    source: str,
+    latest: date,
+    max_age_days: int,
+    today: date | None = None,
+) -> None:
+    """Prevent a successful publish when an upstream dataset has silently frozen."""
+    reference_day = today or datetime.now(timezone.utc).date()
+    age_days = (reference_day - latest).days
+    if age_days < 0:
+        raise ReportError(f"{source} contains a future date: {latest}.")
+    if age_days > max_age_days:
+        raise ReportError(
+            f"{source} is stale: latest date is {latest} ({age_days} days old; "
+            f"maximum allowed is {max_age_days})."
+        )
 
 
 def request_json(
@@ -1311,7 +1331,7 @@ def write_page(
   </div>
   <footer>
     Source: OpenRouter (openrouter.ai/rankings), as of {html.escape(meta['as_of'])}. Private, hidden and zero-data-retention traffic is excluded at source.<br>
-    Ramp charts: Ramp AI Index, data from businesses using Ramp Token Spend Management; this sample is not representative of all Ramp AI spending.<br>
+    Ramp charts: Ramp AI Index, data from businesses using Ramp Token Spend Management; weekly data through {html.escape(str(ramp_meta['latest_week_end']))} and token prices through {html.escape(str(ramp_meta['latest_date']))}. This sample is not representative of all Ramp AI spending.<br>
     GPU rental-price charts: GPU Rental Prices workbook, HC sheet; snapshot through {html.escape(str(gpu_meta['gpu_price_latest_date']))}.<br>
     Page generated {generated_at:%Y-%m-%d %H:%M UTC}.
   </footer>
@@ -1329,6 +1349,18 @@ def main() -> int:
         dates, values, meta = fetch_daily_totals(api_key)
         weekly_spend, weekly_volume, price_history = fetch_ramp_tokenomics()
         gpu_prices = load_gpu_rental_prices()
+        validate_source_freshness(
+            "Ramp weekly token data", max(weekly_spend), RAMP_MAX_AGE_DAYS
+        )
+        validate_source_freshness(
+            "Ramp weekly token-volume data", max(weekly_volume), RAMP_MAX_AGE_DAYS
+        )
+        validate_source_freshness(
+            "Ramp token-price data", max(price_history), RAMP_MAX_AGE_DAYS
+        )
+        validate_source_freshness(
+            "GPU rental-price data", gpu_prices[-1][0], GPU_MAX_AGE_DAYS
+        )
         render_recent_chart(dates, values, meta)
         render_long_term_chart(dates, values, meta)
         render_monthly_growth_chart(dates, values, meta)

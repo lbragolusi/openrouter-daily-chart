@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "status",
+    "summary",
+    "website_latest_week",
+    "endpoint_latest_week",
+    "endpoint_latest_price_date",
+    "public_report_latest_week",
+    "findings"
+  ],
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": ["pass", "fail"]
+    },
+    "summary": {
+      "type": "string"
+    },
+    "website_latest_week": {
+      "type": "string"
+    },
+    "endpoint_latest_week": {
+      "type": "string"
+    },
+    "endpoint_latest_price_date": {
+      "type": "string"
+    },
+    "public_report_latest_week": {
+      "type": "string"
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

@@ -207,6 +207,21 @@ powershell -ExecutionPolicy Bypass -File scripts/install_gpu_rental_sync_task.ps
 The task reads only the `HC` sheet, commits only `data/gpu_rental_prices.csv`, and pushes `main`.
 The computer must be logged in with OneDrive running; missed executions start at the next login.
 
+## Weekly Ramp reliability audit
+
+Install the Monday 07:30 local-time Windows task once from PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/install_weekly_ramp_codex_audit_task.ps1
+```
+
+The task collects current evidence from Ramp's website, its live `token-data` and legacy
+`chart-data` endpoints, and the public report. It then runs the local Codex harness in read-only
+mode to audit the endpoint, maker-level schema, duplicate/invalid records, date alignment,
+freshness, and the protections in `generate_chart.py`. Successful runs are silent. A mismatch or
+execution failure produces a Windows message and a non-zero Task Scheduler result. Logs and the
+latest structured result are stored under `%LOCALAPPDATA%\OpenRouterDailyChart\RampAudit`.
+
 Then generate the report:
 
 ```powershell

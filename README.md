@@ -6,16 +6,16 @@ plus three from the Ramp AI Index (aggregate weekly token spend, weekly spend ma
 and historical blended token prices), and an equal-weight normalized token-volume comparison
 between OpenRouter and Ramp. Two additional charts show normalized A100, H100, and B200 GPU
 rental prices and compare a weighted GPU rental-price blend with Ramp's blended token price.
-GitHub Actions refreshes the GitHub Pages site every day at **06:30 UTC**. A local Windows task
-also extracts the latest GPU prices from the synced SharePoint workbook at **07:00 London time**;
-its push triggers a second publish before the separate Power Automate email runs at 08:00.
+GitHub Actions refreshes the GitHub Pages site every day at **06:30 UTC**. The separate Power
+Automate email runs at 08:00. A local Windows task extracts the latest GPU prices from the synced
+SharePoint workbook at **09:40 London time** and its push triggers a second publish.
 
 OpenRouter and Ramp charts use public aggregate feeds. The GPU rental-price history is an
 approved published snapshot extracted from the source workbook's `HC` sheet. The OpenRouter API
 key remains in GitHub Actions secrets. Email addresses and Microsoft credentials do not belong
 in this repository. Ramp tokenomics represent businesses using Ramp Token Spend Management and
-are not the entire AI market. Publishing fails rather than silently serving frozen data if GPU
-prices are more than two days old or Ramp's public feeds are more than 28 days old.
+are not the entire AI market. The report publishes without applying age limits to the GPU or Ramp
+datasets.
 
 ## GitHub setup
 
@@ -198,7 +198,7 @@ For the synced Tenax SharePoint workbook, refresh and publish it in one command:
 python scripts/sync_gpu_rental_data.py --push
 ```
 
-Install the daily 07:00 local-time task once from PowerShell:
+Install the daily 09:40 local-time task once from PowerShell:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/install_gpu_rental_sync_task.ps1
@@ -217,8 +217,8 @@ powershell -ExecutionPolicy Bypass -File scripts/install_weekly_ramp_codex_audit
 
 The task collects current evidence from Ramp's website, its live `token-data` and legacy
 `chart-data` endpoints, and the public report. It then runs the local Codex harness in read-only
-mode to audit the endpoint, maker-level schema, duplicate/invalid records, date alignment,
-freshness, and the protections in `generate_chart.py`. Successful runs are silent. A mismatch or
+mode to audit the endpoint, maker-level schema, duplicate/invalid records, date alignment, and
+the protections in `generate_chart.py`. Successful runs are silent. A mismatch or
 execution failure produces a Windows message and a non-zero Task Scheduler result. Logs and the
 latest structured result are stored under `%LOCALAPPDATA%\OpenRouterDailyChart\RampAudit`.
 

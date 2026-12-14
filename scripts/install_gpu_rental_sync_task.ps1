@@ -1,6 +1,6 @@
 param(
     [string]$TaskName = "Publish GPU Rental Prices",
-    [string]$DailyTime = "07:00",
+    [string]$DailyTime = "09:40",
     [string]$WorkbookPath = (Join-Path $env:USERPROFILE "Tenax Capital Ltd\S Drive Site - Documents\Analysis\Reports\Semiconductors\GPU Rental Prices.xlsm")
 )
 

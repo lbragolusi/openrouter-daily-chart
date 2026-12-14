@@ -100,9 +100,8 @@ Return status=fail if any of these conditions holds:
 - the latest complete all-token price date is older than the website's latest complete week;
 - required OpenAI, Anthropic, or blend price series are missing;
 - live maker rows or price rows are invalid, negative, or duplicated;
-- the live endpoint is more than 28 days behind the collection date;
 - the public report's Ramp dates differ from the current endpoint/website;
-- the repository parser's validation logic no longer protects against endpoint, schema, dimension, date-alignment, or staleness regressions.
+- the repository parser's validation logic no longer protects against endpoint, schema, dimension, or date-alignment regressions.
 
 The legacy /chart-data endpoint may disappear without causing failure. A normal data-version or
 date advance is not a failure. Base the decision on the evidence and repository code, not memory.

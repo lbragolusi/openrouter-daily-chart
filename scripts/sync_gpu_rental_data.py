@@ -6,7 +6,6 @@ from __future__ import annotations
 import argparse
 import os
 import subprocess
-from datetime import datetime
 from pathlib import Path
 
 from update_gpu_rental_data import extract_rows, write_csv
@@ -36,12 +35,6 @@ def parse_args() -> argparse.Namespace:
         help="Source workbook (defaults to the locally synced S Drive workbook)",
     )
     parser.add_argument(
-        "--max-age-days",
-        type=int,
-        default=2,
-        help="Reject a workbook whose latest HC date is older than this (default: 2)",
-    )
-    parser.add_argument(
         "--push",
         action="store_true",
         help="Commit the refreshed CSV and push main, triggering GitHub Pages",
@@ -68,25 +61,13 @@ def ensure_clean_for_publish() -> None:
         )
 
 
-def refresh(workbook_path: Path, max_age_days: int) -> str:
-    if max_age_days < 0:
-        raise ValueError("--max-age-days cannot be negative.")
+def refresh(workbook_path: Path) -> str:
     workbook_path = workbook_path.expanduser().resolve()
     if not workbook_path.is_file():
         raise FileNotFoundError(f"GPU rental workbook was not found: {workbook_path}")
 
     records = extract_rows(workbook_path, "HC")
     latest = records[-1][0]
-    today = datetime.now().astimezone().date()
-    age_days = (today - latest).days
-    if age_days < 0:
-        raise ValueError(f"GPU rental workbook contains a future date: {latest}.")
-    if age_days > max_age_days:
-        raise ValueError(
-            f"GPU rental workbook is stale: latest HC date is {latest} "
-            f"({age_days} days old; maximum allowed is {max_age_days})."
-        )
-
     write_csv(OUTPUT_PATH, records)
     print(
         f"Refreshed {len(records)} GPU rental-price rows from {records[0][0]} "
@@ -136,7 +117,7 @@ def main() -> int:
             pulled = run_git("pull", "--ff-only", "origin", "main")
             if pulled.stdout.strip():
                 print(pulled.stdout.strip())
-        latest = refresh(args.workbook, args.max_age_days)
+        latest = refresh(args.workbook)
         if args.push:
             publish(latest)
         return 0
